@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEDS Ontology Explorer</title>
+<link rel="icon" type="image/png" href="res/CEDS-Ontology-Logo.png">
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f5; --border: #dde1e7;
+    --text: #1d2330; --muted: #5d6677; --accent: #1f5fae; --accent-soft: #e6eef9;
+    --k-class: #1f5fae; --k-optionset: #7a3fb0; --k-property: #1d7a4c; --k-value: #a5620b; --k-other: #5d6677;
+    --radius: 8px; --header-h: 56px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.5; }
+  a { color: var(--accent); }
+  button { font: inherit; cursor: pointer; }
+  input, select, textarea { font: inherit; color: inherit; }
+
+  /* ---------- header ---------- */
+  header {
+    height: var(--header-h); display: flex; align-items: center; gap: 14px; padding: 0 16px;
+    background: #14233c; color: #fff; position: relative; z-index: 5;
+  }
+  header img { height: 34px; width: auto; background: #fff; border-radius: 6px; padding: 2px; }
+  header h1 { font-size: 17px; font-weight: 600; margin: 0; white-space: nowrap; }
+  header .ver { font-size: 12px; opacity: .7; white-space: nowrap; }
+  #search-wrap { position: relative; flex: 1; max-width: 520px; margin-left: auto; }
+  #search {
+    width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid #33476a;
+    background: #1e3253; color: #fff; outline: none;
+  }
+  #search::placeholder { color: #a9b6cc; }
+  #search:focus { border-color: #7aa7e6; background: #23395e; }
+  #search-results {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 60vh; overflow: auto;
+    background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: 0 10px 30px rgba(0,0,0,.18); display: none;
+  }
+  #search-results.open { display: block; }
+  .sr-item { display: block; padding: 8px 12px; text-decoration: none; color: inherit; border-bottom: 1px solid var(--surface-2); }
+  .sr-item:hover, .sr-item.active { background: var(--accent-soft); }
+  .sr-item .sr-def { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sr-empty { padding: 12px; color: var(--muted); }
+  .hdr-btn { background: transparent; border: 1px solid #33476a; color: #fff; border-radius: 6px; padding: 6px 10px; white-space: nowrap; }
+  .hdr-btn:hover { background: #23395e; }
+
+  /* ---------- layout ---------- */
+  /* Split view: term panel on top, chat underneath, draggable divider between them */
+  #app { display: flex; flex-direction: column; height: calc(100vh - var(--header-h)); }
+  #panel { order: 1; flex: 1; min-height: 160px; display: flex; flex-direction: column; background: var(--bg); }
+  #resizer { order: 2; height: 6px; cursor: row-resize; background: var(--border); flex: none; }
+  #resizer:hover, #resizer.drag { background: #9db5d8; }
+  #chat { order: 3; flex: none; height: 42%; min-height: 180px; display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--border); }
+  #chat-log { padding-top: 14px; }
+  #welcome { margin-top: 2vh; }
+
+  /* ---------- chat ---------- */
+  #chat-log { flex: 1; overflow-y: auto; padding: 20px 24px; }
+  .msg { max-width: 780px; margin: 0 auto 18px; }
+  .msg.user .bubble { background: var(--accent-soft); border: 1px solid #c9d9f0; border-radius: 12px; padding: 10px 14px; margin-left: auto; width: fit-content; max-width: 85%; white-space: pre-wrap; }
+  .msg.assistant .bubble { padding: 2px 2px; }
+  .msg.assistant .bubble p:first-child { margin-top: 0; }
+  .msg.assistant .bubble table { border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .msg.assistant .bubble th, .msg.assistant .bubble td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+  .msg.assistant .bubble code { background: var(--surface-2); padding: 1px 4px; border-radius: 4px; font-size: 13px; }
+  .msg.assistant .bubble pre { background: var(--surface-2); padding: 10px; border-radius: 6px; overflow: auto; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .tool-chip { font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; }
+  .note { font-size: 13px; color: #8a4b00; background: #fff4e0; border: 1px solid #f1d6a6; border-radius: 6px; padding: 6px 10px; margin-top: 8px; }
+  .error { color: #a2231d; background: #fdecea; border-color: #f3c2bd; }
+  .typing::after { content: "▍"; animation: blink 1s steps(1) infinite; color: var(--muted); }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #welcome { max-width: 780px; margin: 6vh auto 0; text-align: center; color: var(--muted); }
+  #welcome h2 { color: var(--text); font-weight: 600; margin-bottom: 6px; }
+  .suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 22px; text-align: left; }
+  .suggestion { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; color: var(--text); text-align: left; }
+  .suggestion:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+  #chat-form { border-top: 1px solid var(--border); padding: 12px 24px 16px; background: var(--surface); }
+  #chat-form .row { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+  #chat-input { flex: 1; resize: none; min-height: 44px; max-height: 180px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); outline: none; }
+  #chat-input:focus { border-color: var(--accent); }
+  .btn { background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 10px 16px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+  #chat-hint { max-width: 780px; margin: 6px auto 0; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .linklike { background: none; border: none; color: var(--accent); padding: 0; font-size: inherit; text-decoration: underline; }
+
+  /* ---------- side panel ---------- */
+  #crumbs { padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; min-height: 42px; }
+  #crumbs a { text-decoration: none; padding: 2px 6px; border-radius: 4px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #crumbs a:hover { background: var(--accent-soft); }
+  #crumbs .sep { color: var(--muted); }
+  #crumbs .current { font-weight: 600; color: var(--text); }
+  #crumbs .clear { margin-left: auto; font-size: 12px; }
+  #panel-body { flex: 1; overflow-y: auto; padding: 16px 20px 40px; }
+
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: #fff; padding: 1px 7px; border-radius: 4px; vertical-align: middle; }
+  .k-class { --k: var(--k-class); } .k-optionset { --k: var(--k-optionset); } .k-property { --k: var(--k-property); } .k-value { --k: var(--k-value); } .k-other, .k-annotation, .k-external { --k: var(--k-other); }
+  .badge { background: var(--k); }
+  a.tlink { color: var(--k, var(--accent)); text-decoration: none; border-bottom: 1px dotted currentColor; }
+  a.tlink:hover { border-bottom-style: solid; }
+  .deprecated { text-decoration: line-through; opacity: .7; }
+
+  .term-head h2 { margin: 6px 0 2px; font-size: 22px; line-height: 1.25; }
+  .term-meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .term-meta code { font-size: 12.5px; }
+  .definition { font-size: 15.5px; margin: 14px 0; padding: 12px 14px; background: var(--surface); border-left: 4px solid var(--k, var(--accent)); border-radius: 0 var(--radius) var(--radius) 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; }
+  .card h3 { font-size: 14px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .card h3 .count { background: var(--surface-2); border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); text-transform: none; }
+  .card details summary { cursor: pointer; color: var(--muted); font-size: 13.5px; margin: 6px 0; }
+  .explain { font-size: 13.5px; color: var(--muted); background: var(--surface-2); border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+  .explain summary { cursor: pointer; font-weight: 500; }
+  ul.plain { list-style: none; padding: 0; margin: 0; }
+  ul.plain li { padding: 3px 0; }
+  table.grid { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.grid th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); padding: 4px 6px; }
+  table.grid td { border-bottom: 1px solid var(--surface-2); padding: 5px 6px; vertical-align: top; }
+  table.grid td.code { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .filter { width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; }
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 12px 0; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; border-top: 3px solid var(--k); }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12.5px; color: var(--muted); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-top: 16px; }
+  .tabs button { background: none; border: none; padding: 8px 12px; border-bottom: 2px solid transparent; color: var(--muted); }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  .tree details { margin-left: 14px; }
+  .tree > details, .tree > .leaf { margin-left: 0; }
+  .tree summary { cursor: pointer; padding: 2px 0; }
+  .tree .leaf { padding: 2px 0 2px 16px; margin-left: 14px; }
+  .tree .n { font-size: 12px; color: var(--muted); }
+
+  #loading { position: fixed; inset: var(--header-h) 0 0 0; background: rgba(246,247,249,.96); display: flex; align-items: center; justify-content: center; z-index: 4; flex-direction: column; gap: 10px; color: var(--muted); }
+  #loading .bar { width: 280px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  #loading .bar i { display: block; height: 100%; width: 10%; background: var(--accent); transition: width .2s; }
+
+  dialog { border: 1px solid var(--border); border-radius: 12px; padding: 0; width: min(520px, 92vw); }
+  dialog::backdrop { background: rgba(10,20,40,.35); }
+  dialog form { padding: 20px 22px; }
+  dialog h2 { margin: 0 0 6px; font-size: 18px; }
+  dialog label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+  dialog input, dialog select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+  dialog .help { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+  /* ---------- view switch: explore / split / chat ---------- */
+  .views { display: flex; background: #1e3253; border: 1px solid #33476a; border-radius: 7px; padding: 2px; gap: 2px; }
+  .views button { background: none; border: none; color: #c5d1e4; padding: 4px 12px; border-radius: 5px; font-size: 13.5px; white-space: nowrap; }
+  .views button:hover { color: #fff; }
+  .views button.on { background: #fff; color: #14233c; font-weight: 600; }
+  body[data-view="explore"] #chat, body[data-view="explore"] #resizer { display: none; }
+  #panel-body > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
+  #crumbs { padding-left: max(16px, calc((100% - 1100px) / 2)); }
+  body[data-view="chat"] #panel, body[data-view="chat"] #resizer { display: none; }
+  body[data-view="chat"] #chat { flex: 1; height: auto !important; border-top: none; }
+  body[data-view="chat"] #welcome { margin-top: 6vh; }
+  .msg.assistant .bubble ul { padding-left: 20px; }
+  .msg.assistant .bubble li { margin: 2px 0; }
+
+  @media (max-width: 900px) {
+    header h1 { font-size: 15px; } header .ver { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="res/CEDS-Ontology-Logo.png" alt="CEDS Ontology logo">
+  <h1>CEDS Ontology Explorer</h1>
+  <span class="ver" id="ver"></span>
+  <div class="views" role="tablist" aria-label="View">
+    <button data-view="explore" title="Browse the ontology full width (Alt+1)">🧭 Explore</button>
+    <button data-view="split" title="Explore on top, chat underneath (Alt+2)">⬓ Split</button>
+    <button data-view="chat" title="Chat full width (Alt+3)">💬 Chat</button>
+  </div>
+  <div id="search-wrap">
+    <input id="search" type="search" placeholder="Search classes, properties, option sets, values…  ( / )" autocomplete="off" aria-label="Search the ontology">
+    <div id="search-results" role="listbox"></div>
+  </div>
+  <button class="hdr-btn" id="settings-btn" title="Optional: connect Claude for AI answers">⚙ AI settings</button>
+</header>
+
+<main id="app">
+  <section id="chat" aria-label="Ask questions">
+    <div id="chat-log">
+      <div id="welcome">
+        <h2>Ask about the CEDS Ontology</h2>
+        <div>Ask a question in plain language. Answers link every term they mention. Click a link to open it in the side panel. Use <b>Explore</b> / <b>Split</b> / <b>Chat</b> at the top to switch views.</div>
+        <div class="suggestions" id="suggestions"></div>
+      </div>
+    </div>
+    <form id="chat-form">
+      <div class="row">
+        <textarea id="chat-input" rows="1" placeholder="e.g. How is a student's enrollment in a school represented?"></textarea>
+        <button class="btn" id="send-btn" type="submit">Ask</button>
+      </div>
+      <div id="chat-hint"><span id="chat-status"></span><button type="button" class="linklike" id="new-chat">New conversation</button></div>
+    </form>
+  </section>
+  <div id="resizer" title="Drag to resize"></div>
+  <aside id="panel" aria-label="Term details">
+    <nav id="crumbs" aria-label="Breadcrumb"></nav>
+    <div id="panel-body"></div>
+  </aside>
+</main>
+
+<div id="loading"><div id="loading-text">Loading ontology…</div><div class="bar"><i id="loading-bar"></i></div></div>
+
+<dialog id="settings">
+  <form method="dialog" id="settings-form">
+    <h2>AI settings (optional)</h2>
+    <div class="help">Without a key, the chat runs in <b>demo mode</b>: it answers by looking terms up in the ontology, with no AI. To get free-form AI answers instead, add a Claude API key. The page then calls the Claude API directly from your browser, because GitHub Pages has no server.</div>
+    <label for="s-key">Anthropic API key</label>
+    <input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <div class="help">Stored only in this browser's localStorage and sent only to the API URL below. Get a key at console.anthropic.com. Don't use this on a shared computer.</div>
+    <label for="s-model">Model</label>
+    <select id="s-model">
+      <option value="claude-opus-5-5">Claude Opus 5.5 (default)</option>
+      <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+      <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+    </select>
+    <label for="s-base">API base URL (optional)</label>
+    <input id="s-base" type="url" placeholder="https://api.anthropic.com">
+    <div class="help">Use this to point at a proxy that holds the key for your organization. If you do, you can leave the key blank.</div>
+    <div class="buttons">
+      <button class="btn secondary" value="cancel" type="submit">Cancel</button>
+      <button class="btn secondary" id="s-clear" type="button">Forget key</button>
+      <button class="btn" value="save" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+/* =====================================================================
+   1. Load and parse the RDF/XML
+   ===================================================================== */
+const RDF_URL = 'src/CEDS-Ontology.rdf';
+const NS = {
+  rdf: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
+  rdfs: 'http://www.w3.org/2000/01/rdf-schema#',
+  owl: 'http://www.w3.org/2002/07/owl#',
+  skos: 'http://www.w3.org/2004/02/skos/core#',
+  dc: 'http://purl.org/dc/elements/1.1/',
+  schema: 'https://schema.org/',
+  xsd: 'http://www.w3.org/2001/XMLSchema#',
+};
+const CEDS = 'https://w3id.org/CEDStandards/terms/';
+const BASE_ID = 'C000000';
+
+const terms = new Map();          // id -> term
+let ontologyVersion = '';
+
+function shortId(iri) {
+  if (iri.startsWith(CEDS)) return iri.slice(CEDS.length) || 'ontology';
+  for (const [p, ns] of Object.entries(NS)) if (iri.startsWith(ns)) return p + ':' + iri.slice(ns.length);
+  return iri;
+}
+function termFor(id, iri) {
+  let t = terms.get(id);
+  if (!t) {
+    t = { id, iri, kind: 'other', label: '', notation: '', definition: '', description: '', comment: '', prefLabel: '', alt: '',
+          types: [], supers: [], restrictions: [], domain: [], range: [], scheme: '', facets: {}, links: [], history: [], deprecated: false };
+    terms.set(id, t);
+  }
+  return t;
+}
+const res = el => el.getAttributeNS(NS.rdf, 'resource');
+const txt = el => el.textContent.trim();
+
+function parseHistory(el) {
+  const out = [];
+  for (const entry of el.children) {
+    const e = {};
+    for (const f of entry.children) e[f.localName] = txt(f);
+    out.push(e);
+  }
+  return out;
+}
+
+function parseRdf(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  const perr = doc.getElementsByTagName('parsererror')[0];
+  if (perr) throw new Error('Could not parse the RDF file: ' + perr.textContent.slice(0, 300));
+
+  for (const el of doc.documentElement.children) {
+    const tag = el.namespaceURI + el.localName;
+    if (tag === NS.owl + 'Ontology') {
+      for (const c of el.children) if (c.localName === 'versionInfo') ontologyVersion = txt(c);
+      continue;
+    }
+    const about = el.getAttributeNS(NS.rdf, 'about');
+    if (!about) continue;
+    const t = termFor(shortId(about), about);
+    if (!about.startsWith(CEDS)) t.external = true;
+    let baseKind =
+      tag === NS.rdfs + 'Class' || tag === NS.owl + 'Class' ? 'class' :
+      tag === NS.rdf + 'Property' ? 'property' :
+      tag === NS.owl + 'NamedIndividual' ? 'value' :
+      tag === NS.owl + 'AnnotationProperty' ? 'annotation' : 'other';
+
+    for (const c of el.children) {
+      const ns = c.namespaceURI, ln = c.localName, r = res(c);
+      if (ns === NS.rdfs && ln === 'label') t.label = txt(c);
+      else if (ns === NS.skos && ln === 'prefLabel') t.prefLabel = txt(c);
+      else if (ns === NS.skos && ln === 'notation') t.notation = txt(c);
+      else if (ns === NS.skos && ln === 'definition') t.definition = txt(c);
+      else if (ns === NS.dc && ln === 'description') t.description = txt(c);
+      else if (ns === NS.dc && ln === 'alternative') t.alt = txt(c);
+      else if (ns === NS.rdfs && ln === 'comment') t.comment = txt(c);
+      else if (ns === NS.dc && (ln === 'identifier' || ln === 'creator')) { /* id is in the IRI */ }
+      else if (ns === NS.rdf && ln === 'type' && r) t.types.push(shortId(r));
+      else if (ns === NS.rdfs && ln === 'subClassOf') {
+        if (r) t.supers.push(shortId(r));
+        else for (const rr of c.getElementsByTagNameNS(NS.owl, 'Restriction')) {
+          const x = {};
+          for (const f of rr.children) x[f.localName] = res(f) ? shortId(res(f)) : txt(f);
+          t.restrictions.push(x);
+        }
+      }
+      else if (ns === NS.schema && ln === 'domainIncludes' && r) t.domain.push(shortId(r));
+      else if ((ns === NS.schema && ln === 'rangeIncludes' || ns === NS.rdfs && ln === 'range') && r) t.range.push(shortId(r));
+      else if (ns === NS.skos && ln === 'inScheme' && r) t.scheme = shortId(r);
+      else if (ns === NS.owl && ln === 'deprecated') t.deprecated = txt(c) === 'true';
+      else if (ns === CEDS && ln === 'editHistory') t.history.push(...parseHistory(c));
+      else if (r) t.links.push({ pred: shortId(ns + ln), target: shortId(r) });
+      else if (txt(c)) t.facets[ln] = txt(c);
+    }
+    if (baseKind === 'class' && t.types.includes('skos:ConceptScheme')) baseKind = 'optionset';
+    if (baseKind === 'value' && !t.scheme) t.scheme = t.types.find(x => !x.includes(':')) || '';
+    if (t.kind === 'other') t.kind = t.external ? 'external' : baseKind;
+  }
+}
+
+/* ---------- indexes ---------- */
+const subclasses = new Map(), propsByDomain = new Map(), propsByRange = new Map(), valuesByScheme = new Map();
+const push = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v); };
+let ALL = [];
+
+function buildIndexes() {
+  for (const t of terms.values()) {
+    for (const s of t.supers) push(subclasses, s, t.id);
+    if (t.kind === 'property') {
+      for (const d of t.domain) push(propsByDomain, d, t.id);
+      for (const r of t.range) push(propsByRange, r, t.id);
+    }
+    if (t.kind === 'value' && t.scheme) push(valuesByScheme, t.scheme, t.id);
+    t.name = t.label || t.prefLabel || t.notation || t.id;
+    t.nameLC = t.name.toLowerCase();
+    t.hay = [t.name, t.notation, t.id, t.alt, t.definition || t.description].join(' ').toLowerCase();
+  }
+  const byName = (a, b) => name(a).localeCompare(name(b));
+  for (const m of [subclasses, propsByDomain, propsByRange]) for (const a of m.values()) a.sort(byName);
+  ALL = [...terms.values()].filter(t => !t.external && t.kind !== 'other');
+}
+
+const get = id => terms.get(id);
+const name = id => get(id)?.name || prettyExternal(id);
+const def = t => t.definition || t.description || t.comment || '';
+function prettyExternal(id) {
+  if (id.startsWith('xsd:')) return id.slice(4);
+  return id;
+}
+const KIND = {
+  class: 'Class', optionset: 'Option Set', property: 'Property', value: 'Option Value',
+  annotation: 'Annotation', external: 'External', other: 'Term',
+};
+const KIND_HELP = {
+  class: 'A <b>Class</b> is a kind of thing that education data describes, such as a person, an organization or an enrollment. Classes are arranged in a hierarchy, and a class inherits the properties of the classes above it. Every CEDS class sits under <i>Base CEDS Resource</i>.',
+  optionset: 'An <b>Option Set</b> is a controlled vocabulary: a fixed list of allowed values, each with a code. Properties whose range is an option set must use one of its values. In RDF terms it is a <code>skos:ConceptScheme</code>.',
+  property: 'A <b>Property</b> is an attribute or relationship. Its <i>domain</i> lists the classes that can have it. Its <i>range</i> says what kind of value it holds: plain data (text, date, number), a value from an option set, or a link to another class.',
+  value: 'An <b>Option Value</b> is one allowed entry in an option set. It has a code (its notation) and a definition. In RDF terms it is a <code>skos:Concept</code> and an <code>owl:NamedIndividual</code>.',
+  annotation: 'An <b>Annotation property</b> adds metadata to other terms, such as formatting rules or length limits.',
+};
+
+/** All ancestors (nearest first), cycle-safe. */
+function ancestors(id) {
+  const out = [], seen = new Set([id]);
+  let frontier = [id];
+  while (frontier.length) {
+    const next = [];
+    for (const x of frontier) for (const s of get(x)?.supers || []) if (!seen.has(s)) { seen.add(s); out.push(s); next.push(s); }
+    frontier = next;
+  }
+  return out;
+}
+function superChain(id) {          // one primary path up to the root, for display
+  const chain = [], seen = new Set();
+  let cur = get(id)?.supers[0];
+  while (cur && !seen.has(cur)) { seen.add(cur); chain.unshift(cur); cur = get(cur)?.supers[0]; }
+  return chain;
+}
+
+/* ---------- search ---------- */
+const KIND_BOOST = { class: 8, optionset: 6, property: 4, value: 0 };
+function search(q, { kind, limit = 30 } = {}) {
+  q = (q || '').trim().toLowerCase();
+  if (!q) return [];
+  const words = q.split(/\s+/).filter(Boolean);
+  const scored = [];
+  for (const t of ALL) {
+    if (kind && t.kind !== kind) continue;
+    let s = 0;
+    if (t.id.toLowerCase() === q || t.notation.toLowerCase() === q) s = 100;
+    else if (t.nameLC === q) s = 95;
+    else if (t.nameLC.startsWith(q)) s = 75;
+    else if (t.nameLC.includes(q)) s = 60;
+    else if (words.every(w => t.nameLC.includes(w))) s = 50;
+    else if (words.every(w => t.hay.includes(w))) s = 25;
+    if (!s) continue;
+    s += KIND_BOOST[t.kind] || 0;
+    if (t.deprecated) s -= 20;
+    s -= Math.min(t.name.length, 80) / 20;   // prefer shorter, more central names
+    scored.push([s, t]);
+  }
+  scored.sort((a, b) => b[0] - a[0]);
+  return scored.slice(0, limit).map(x => x[1]);
+}
+
+/* =====================================================================
+   2. Side panel: rendering + breadcrumb routing
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const href = id => '#/term/' + encodeURIComponent(id);
+
+function link(id, label) {
+  const t = get(id);
+  if (!t || t.external) return `<span class="muted" title="${esc(id)}">${esc(label || prettyExternal(id))}</span>`;
+  return `<a class="tlink k-${t.kind}${t.deprecated ? ' deprecated' : ''}" href="${href(id)}" title="${esc(KIND[t.kind] + ' · ' + id)}">${esc(label || t.name)}</a>`;
+}
+const badge = kind => `<span class="badge k-${kind}">${esc(KIND[kind] || kind)}</span>`;
+const short = (s, n = 160) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+
+function card(title, count, inner, extra = '') {
+  return `<section class="card"><h3>${esc(title)}${count != null ? ` <span class="count">${count}</span>` : ''}${extra}</h3>${inner}</section>`;
+}
+function explainBlock(kind) {
+  if (!KIND_HELP[kind]) return '';
+  return `<details class="explain"><summary>What is ${/^[aeiou]/i.test(KIND[kind]) ? 'an' : 'a'} ${esc(KIND[kind])}?</summary><div>${KIND_HELP[kind]}</div></details>`;
+}
+function rangeHtml(p) {
+  if (!p.range.length) return '<span class="muted">—</span>';
+  return p.range.map(r => {
+    const t = get(r);
+    if (!t || t.external) return `<code>${esc(prettyExternal(r))}</code>`;
+    return link(r);
+  }).join(', ');
+}
+function rangeKindWord(p) {
+  const r = get(p.range[0]);
+  if (!r || r.external) return 'data';
+  return r.kind === 'optionset' ? 'option set' : r.kind === 'class' ? 'link' : r.kind;
+}
+function propTable(ids, filterable) {
+  if (!ids.length) return '<div class="muted small">None</div>';
+  const rows = ids.map(id => {
+    const p = get(id);
+    return `<tr data-f="${esc(p.hay)}"><td>${link(id)}</td><td>${rangeHtml(p)}</td><td class="muted small">${esc(short(def(p), 120))}</td></tr>`;
+  }).join('');
+  return `${filterable ? '<input class="filter" placeholder="Filter…" data-filter>' : ''}
+    <table class="grid"><thead><tr><th>Property</th><th>Value type (range)</th><th>Meaning</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function historyHtml(t) {
+  if (!t.history.length) return '';
+  const rows = t.history.map(h => {
+    const flags = Object.entries(h).filter(([k, v]) => k.startsWith('change') && v === 'true')
+      .map(([k]) => k.replace(/^change/, '').replace(/([A-Z])/g, ' $1').trim()).join(', ');
+    const issue = h.issueLink ? `<a href="${esc(h.issueLink)}" target="_blank" rel="noopener">${esc(h.issueLink.replace(/^https:\/\/github.com\//, ''))}</a>` : '';
+    return `<tr><td class="code">${esc(h.changeVersion || '')}</td><td>${esc(h.changeDescription || '')}${flags ? `<div class="muted small">${esc(flags)}</div>` : ''}</td><td class="small">${issue}</td></tr>`;
+  }).join('');
+  return card('Edit history', t.history.length, `<table class="grid"><thead><tr><th>Version</th><th>Change</th><th>Issue</th></tr></thead><tbody>${rows}</tbody></table>`);
+}
+const FACET_LABEL = { textFormat: 'Text format', minCount: 'Minimum count', maxCount: 'Maximum count', minLength: 'Minimum length',
+  maxLength: 'Maximum length', minInclusive: 'Minimum value', maxInclusive: 'Maximum value', decimalPlaces: 'Decimal places' };
+
+function renderTerm(t) {
+  const d = def(t);
+  const parts = [];
+  parts.push(`<div class="term-head k-${t.kind}">${badge(t.kind)}${t.deprecated ? ' <span class="badge" style="background:#a2231d">Deprecated</span>' : ''}
+    <h2 class="${t.deprecated ? 'deprecated' : ''}">${esc(t.name)}</h2>
+    <div class="term-meta"><span>ID <code>${esc(t.id)}</code></span>${t.notation ? `<span>Notation <code>${esc(t.notation)}</code></span>` : ''}${t.alt ? `<span>Also called: ${esc(t.alt)}</span>` : ''}<span><a href="${esc(t.iri)}" target="_blank" rel="noopener">IRI ↗</a></span></div></div>`);
+  parts.push(`<div class="definition k-${t.kind}">${d ? esc(d) : '<span class="muted">No definition in the ontology.</span>'}${t.comment && t.comment !== d ? `<div class="muted small" style="margin-top:6px">${esc(t.comment)}</div>` : ''}</div>`);
+  parts.push(`<div class="actions"><button class="btn small" data-ask="explain">Explain this</button><button class="btn small secondary" data-ask="example">Show an example</button><button class="btn small secondary" data-ask="related">How does this relate to other terms?</button></div>`);
+  parts.push(explainBlock(t.kind));
+
+  if (t.kind === 'class') {
+    const chain = superChain(t.id);
+    if (chain.length) parts.push(card('Place in the hierarchy', null, `<div class="chain">${chain.map(id => link(id)).join(' <span class="muted">›</span> ')} <span class="muted">›</span> <b>${esc(t.name)}</b></div>${t.supers.length > 1 ? `<div class="small muted" style="margin-top:6px">Also a subclass of: ${t.supers.slice(1).map(id => link(id)).join(', ')}</div>` : ''}`));
+    const subs = (subclasses.get(t.id) || []).filter(id => get(id)?.kind === 'class');
+    if (subs.length) parts.push(card('Subclasses', subs.length, `<ul class="plain">${subs.map(id => `<li>${link(id)} <span class="muted small">${esc(short(def(get(id)), 100))}</span></li>`).join('')}</ul>`));
+    if (t.restrictions.length) parts.push(card('Restrictions', t.restrictions.length,
+      `<ul class="plain">${t.restrictions.map(r => `<li>${link(r.onProperty)} ${r.allValuesFrom ? `must only take values from ${link(r.allValuesFrom)}` : r.someValuesFrom ? `must have a value from ${link(r.someValuesFrom)}` : esc(JSON.stringify(r))}</li>`).join('')}</ul>
+       <div class="explain">A restriction narrows what an inherited property may hold for this specific class.</div>`));
+    const own = propsByDomain.get(t.id) || [];
+    parts.push(card('Properties of this class', own.length, propTable(own, own.length > 12)));
+    for (const a of ancestors(t.id)) {
+      const inh = propsByDomain.get(a) || [];
+      if (!inh.length) continue;
+      parts.push(`<section class="card"><details><summary>Inherited from ${link(a)} (${inh.length})</summary>${propTable(inh, inh.length > 12)}</details></section>`);
+    }
+    const refs = propsByRange.get(t.id) || [];
+    if (refs.length) parts.push(card('Properties that point to this class', refs.length, `<ul class="plain">${refs.map(id => `<li>${link(id)} <span class="muted small">on ${get(id).domain.map(x => link(x)).join(', ')}</span></li>`).join('')}</ul>`));
+  }
+
+  if (t.kind === 'optionset') {
+    const vals = (valuesByScheme.get(t.id) || []).map(get);
+    vals.sort((a, b) => a.notation.localeCompare(b.notation, undefined, { numeric: true }));
+    const rows = vals.map(v => `<tr data-f="${esc(v.hay)}"><td class="code">${esc(v.notation)}</td><td>${link(v.id)}</td><td class="muted small">${esc(short(def(v), 140))}</td></tr>`).join('');
+    parts.push(card('Allowed values', vals.length, vals.length ? `${vals.length > 12 ? '<input class="filter" placeholder="Filter values…" data-filter>' : ''}<table class="grid"><thead><tr><th>Code</th><th>Label</th><th>Meaning</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="muted small">No values listed.</div>'));
+    const users = propsByRange.get(t.id) || [];
+    parts.push(card('Properties that use this option set', users.length, users.length ? `<ul class="plain">${users.map(id => `<li>${link(id)} <span class="muted small">on ${get(id).domain.map(x => link(x)).join(', ') || '—'}</span></li>`).join('')}</ul>` : '<div class="muted small">None</div>'));
+  }
+
+  if (t.kind === 'property') {
+    const sentence = t.domain.length && t.range.length
+      ? `<div style="margin-bottom:8px">${t.domain.map(x => link(x)).join(' or ')} <span class="muted">—${esc(t.name)}→</span> ${rangeHtml(t)}</div>` : '';
+    parts.push(card('How it is used', null, `${sentence}
+      <table class="grid"><tbody>
+        <tr><td class="muted" style="width:150px">Domain (used on)</td><td>${t.domain.map(x => link(x)).join(', ') || '—'}</td></tr>
+        <tr><td class="muted">Range (value type)</td><td>${rangeHtml(t)} <span class="muted small">(${esc(rangeKindWord(t))})</span></td></tr>
+        ${Object.entries(t.facets).map(([k, v]) => `<tr><td class="muted">${esc(FACET_LABEL[k] || k)}</td><td>${esc(v)}</td></tr>`).join('')}
+        ${t.links.map(l => `<tr><td class="muted">${esc(l.pred)}</td><td>${link(l.target)}</td></tr>`).join('')}
+      </tbody></table>`));
+    const r = get(t.range[0]);
+    if (r?.kind === 'optionset') {
+      const vals = (valuesByScheme.get(r.id) || []).map(get).sort((a, b) => a.notation.localeCompare(b.notation, undefined, { numeric: true }));
+      parts.push(card('Allowed values (from ' + r.name + ')', vals.length, `<table class="grid"><tbody>${vals.slice(0, 25).map(v => `<tr><td class="code">${esc(v.notation)}</td><td>${link(v.id)}</td></tr>`).join('')}</tbody></table>${vals.length > 25 ? `<div class="small" style="margin-top:6px">${link(r.id, `See all ${vals.length} values →`)}</div>` : ''}`));
+    }
+  }
+
+  if (t.kind === 'value') {
+    const s = get(t.scheme);
+    parts.push(card('Belongs to', null, `<table class="grid"><tbody>
+      <tr><td class="muted" style="width:150px">Option set</td><td>${s ? link(s.id) : '—'}</td></tr>
+      <tr><td class="muted">Code</td><td class="code">${esc(t.notation)}</td></tr></tbody></table>`));
+    if (s) {
+      const sibs = (valuesByScheme.get(s.id) || []).map(get).sort((a, b) => a.notation.localeCompare(b.notation, undefined, { numeric: true }));
+      parts.push(card('Other values in this option set', sibs.length, `<table class="grid"><tbody>${sibs.slice(0, 40).map(v => `<tr><td class="code">${esc(v.notation)}</td><td>${v.id === t.id ? `<b>${esc(v.name)}</b>` : link(v.id)}</td></tr>`).join('')}</tbody></table>${sibs.length > 40 ? `<div class="small" style="margin-top:6px">${link(s.id, `See all ${sibs.length} →`)}</div>` : ''}`));
+    }
+  }
+
+  if (t.kind === 'annotation') {
+    const facetName = t.id;
+    const users = ALL.filter(x => x.facets[facetName] != null);
+    parts.push(card('Used on', users.length, `<ul class="plain">${users.slice(0, 100).map(x => `<li>${link(x.id)} <span class="muted small">= ${esc(x.facets[facetName])}</span></li>`).join('')}</ul>`));
+  }
+
+  parts.push(historyHtml(t));
+  return parts.join('');
+}
+
+function classTree() {
+  const seen = new Set();
+  const node = (id, depth) => {
+    if (seen.has(id) || depth > 30) return '';
+    seen.add(id);
+    const kids = (subclasses.get(id) || []).filter(k => get(k)?.kind === 'class');
+    if (!kids.length) return `<div class="leaf">${link(id)}</div>`;
+    return `<details${depth < 1 ? ' open' : ''}><summary>${link(id)} <span class="n">(${kids.length})</span></summary>${kids.map(k => node(k, depth + 1)).join('')}</details>`;
+  };
+  const roots = ALL.filter(t => t.kind === 'class' && !t.supers.some(s => get(s) && !get(s).external)).map(t => t.id);
+  roots.sort((a, b) => (a === BASE_ID ? -1 : b === BASE_ID ? 1 : name(a).localeCompare(name(b))));
+  return roots.map(r => node(r, 0)).join('');
+}
+
+let homeTab = 'classes';
+function renderHome() {
+  const count = k => ALL.filter(t => t.kind === k).length;
+  const stat = (k, label) => `<div class="stat k-${k}"><b>${count(k).toLocaleString()}</b><span>${label}</span></div>`;
+  let body = '';
+  if (homeTab === 'classes') body = `<div class="small muted" style="margin:8px 0">Classes and their subclasses. Click a name to open it.</div><div class="tree">${classTree()}</div>`;
+  else if (homeTab === 'optionsets') {
+    const sets = ALL.filter(t => t.kind === 'optionset').sort((a, b) => a.name.localeCompare(b.name));
+    body = `<input class="filter" placeholder="Filter ${sets.length} option sets…" data-filter style="margin-top:10px">
+      <table class="grid"><tbody>${sets.map(s => `<tr data-f="${esc(s.hay)}"><td>${link(s.id)}</td><td class="muted small" style="white-space:nowrap">${(valuesByScheme.get(s.id) || []).length} values</td></tr>`).join('')}</tbody></table>`;
+  } else {
+    body = `<div style="margin-top:12px">${['class', 'optionset', 'property', 'value'].map(k => `<details class="explain" open><summary>${badge(k)} ${esc(KIND[k])}</summary><div style="margin-top:6px">${KIND_HELP[k]}</div></details>`).join('')}
+      <div class="explain" style="margin-top:10px">IDs: <code>C…</code> are classes and option sets, <code>P…</code> are properties, <code>NI…</code> are option values. Each term's IRI is <code>${CEDS}&lt;ID&gt;</code>.</div></div>`;
+  }
+  return `<div class="term-head"><h2>CEDS Ontology ${esc(ontologyVersion)}</h2><div class="term-meta">Common Education Data Standards. Search above, browse below, or ask a question on the left.</div></div>
+    <div class="stats">${stat('class', 'Classes')}${stat('optionset', 'Option sets')}${stat('property', 'Properties')}${stat('value', 'Option values')}</div>
+    <div class="tabs"><button data-tab="classes" class="${homeTab === 'classes' ? 'on' : ''}">Class hierarchy</button><button data-tab="optionsets" class="${homeTab === 'optionsets' ? 'on' : ''}">Option sets</button><button data-tab="guide" class="${homeTab === 'guide' ? 'on' : ''}">How to read this</button></div>
+    ${body}`;
+}
+
+/* ---------- breadcrumb trail ---------- */
+let trail = JSON.parse(sessionStorage.getItem('ceds-trail') || '[]');
+let currentId = null;
+
+function renderCrumbs() {
+  const items = [`<a href="#/" class="${currentId ? '' : 'current'}">⌂ Home</a>`];
+  for (const id of trail) {
+    const t = get(id);
+    if (!t) continue;
+    items.push('<span class="sep">›</span>');
+    items.push(`<a href="${href(id)}" class="tlink k-${t.kind} ${id === currentId ? 'current' : ''}" title="${esc(KIND[t.kind] + ': ' + t.name)}">${esc(t.name)}</a>`);
+  }
+  if (trail.length) items.push(`<button class="linklike clear" id="clear-trail">Clear trail</button>`);
+  $('#crumbs').innerHTML = items.join('');
+}
+
+/* ---------- view switch ---------- */
+let view = localStorage.getItem('ceds-view') || 'split';
+function setView(v) {
+  view = v;
+  document.body.dataset.view = v;
+  for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === v);
+  localStorage.setItem('ceds-view', v);
+  if (v !== 'explore') setTimeout(() => $('#chat-input').focus(), 0);
+}
+document.querySelector('.views').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); });
+document.addEventListener('keydown', e => {
+  if (e.altKey && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); setView(['explore', 'split', 'chat'][+e.key - 1]); }
+});
+setView(view);
+
+function route() {
+  const m = location.hash.match(/^#\/term\/(.+)$/);
+  const id = m ? decodeURIComponent(m[1]) : null;
+  const t = id && get(id);
+  if (view === 'chat' && m) setView('split');      // a term link clicked in chat opens the panel beside it
+  const body = $('#panel-body');
+  if (t) {
+    const at = trail.indexOf(id);
+    if (at >= 0) trail = trail.slice(0, at + 1); else trail.push(id);
+    if (trail.length > 25) trail = trail.slice(-25);
+    currentId = id;
+    body.innerHTML = renderTerm(t);
+    document.title = `${t.name} · CEDS Ontology Explorer`;
+  } else {
+    currentId = null;
+    if (!m) trail = [];
+    body.innerHTML = id ? `<div class="note error">No term with ID <code>${esc(id)}</code> was found.</div>` + renderHome() : renderHome();
+    document.title = 'CEDS Ontology Explorer';
+  }
+  sessionStorage.setItem('ceds-trail', JSON.stringify(trail));
+  renderCrumbs();
+  body.scrollTop = 0;
+}
+window.addEventListener('hashchange', route);
+
+$('#panel').addEventListener('click', e => {
+  const tab = e.target.closest('[data-tab]');
+  if (tab) { homeTab = tab.dataset.tab; $('#panel-body').innerHTML = renderHome(); return; }
+  if (e.target.id === 'clear-trail') { trail = currentId ? [currentId] : []; sessionStorage.setItem('ceds-trail', JSON.stringify(trail)); renderCrumbs(); return; }
+  const ask = e.target.closest('[data-ask]');
+  if (ask && currentId) {
+    const t = get(currentId);
+    const q = {
+      explain: `Explain "${t.name}" (${t.id}) in plain language. What is it for, and when would someone use it?`,
+      example: `Give a short, realistic example of how "${t.name}" (${t.id}) would be used to record data about a student, school or program.`,
+      related: `How does "${t.name}" (${t.id}) relate to other parts of the CEDS ontology? Point out the most important connected terms.`,
+    }[ask.dataset.ask];
+    const label = { explain: `Explain “${t.name}”`, example: `Show an example of “${t.name}”`, related: `How does “${t.name}” relate to other terms?` }[ask.dataset.ask];
+    if (useClaude()) ask_(q); else ask_(label, { termId: t.id, mode: ask.dataset.ask });
+  }
+});
+$('#panel').addEventListener('input', e => {
+  if (!e.target.matches('[data-filter]')) return;
+  const q = e.target.value.trim().toLowerCase();
+  const scope = e.target.parentElement;
+  for (const tr of scope.querySelectorAll('tr[data-f]')) tr.style.display = !q || tr.dataset.f.includes(q) ? '' : 'none';
+});
+
+/* ---------- header search ---------- */
+const sInput = $('#search'), sBox = $('#search-results');
+let sActive = -1;
+function renderSearch() {
+  const q = sInput.value;
+  if (!q.trim()) { sBox.classList.remove('open'); return; }
+  const rs = search(q, { limit: 40 });
+  sActive = -1;
+  sBox.innerHTML = rs.length ? rs.map(t => `<a class="sr-item" href="${href(t.id)}">${badge(t.kind)} <b class="${t.deprecated ? 'deprecated' : ''}">${esc(t.name)}</b> <span class="muted small">${esc(t.id)}${t.kind === 'value' && get(t.scheme) ? ' · in ' + esc(get(t.scheme).name) : ''}</span><div class="sr-def">${esc(def(t))}</div></a>`).join('')
+    : `<div class="sr-empty">No matches. Try asking Claude on the left instead.</div>`;
+  sBox.classList.add('open');
+}
+sInput.addEventListener('input', renderSearch);
+sInput.addEventListener('focus', renderSearch);
+sInput.addEventListener('keydown', e => {
+  const items = [...sBox.querySelectorAll('.sr-item')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    sActive = Math.max(0, Math.min(items.length - 1, sActive + (e.key === 'ArrowDown' ? 1 : -1)));
+    items.forEach((el, i) => el.classList.toggle('active', i === sActive));
+    items[sActive]?.scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter') {
+    const el = items[Math.max(sActive, 0)];
+    if (el) { location.hash = el.getAttribute('href'); sBox.classList.remove('open'); sInput.blur(); }
+  } else if (e.key === 'Escape') { sBox.classList.remove('open'); sInput.blur(); }
+});
+sBox.addEventListener('click', () => sBox.classList.remove('open'));
+document.addEventListener('click', e => { if (!e.target.closest('#search-wrap')) sBox.classList.remove('open'); });
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && !e.target.matches('input, textarea')) { e.preventDefault(); sInput.focus(); }
+});
+
+/* ---------- resizable divider (split view: drag to change the chat's height) ---------- */
+{
+  const rz = $('#resizer'), chat = $('#chat');
+  localStorage.removeItem('ceds-panel-w');          // from the old side-by-side layout
+  const saved = localStorage.getItem('ceds-chat-h');
+  if (saved) chat.style.height = saved;
+  rz.addEventListener('pointerdown', e => {
+    rz.setPointerCapture(e.pointerId); rz.classList.add('drag');
+    const move = ev => {
+      const pct = (window.innerHeight - ev.clientY) / (window.innerHeight - $('header').offsetHeight) * 100;
+      chat.style.height = Math.min(85, Math.max(20, pct)).toFixed(1) + '%';
+    };
+    const up = () => { rz.classList.remove('drag'); rz.removeEventListener('pointermove', move); localStorage.setItem('ceds-chat-h', chat.style.height); };
+    rz.addEventListener('pointermove', move);
+    rz.addEventListener('pointerup', up, { once: true });
+  });
+}
+
+/* =====================================================================
+   3. Claude Q&A (browser → Claude API, tools backed by the parsed ontology)
+   ===================================================================== */
+const settings = {
+  get key() { return localStorage.getItem('ceds-claude-key') || ''; },
+  get model() { return localStorage.getItem('ceds-claude-model') || 'claude-opus-5-5'; },
+  get base() { return localStorage.getItem('ceds-claude-base') || ''; },
+};
+const FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5']);   // server-side refusal fallbacks
+
+let libs = null;
+async function loadLibs() {
+  if (!libs) {
+    const [sdk, marked, purify] = await Promise.all([
+      import('https://esm.sh/@anthropic-ai/sdk'),
+      import('https://esm.sh/marked@12'),
+      import('https://esm.sh/dompurify@3'),
+    ]);
+    libs = { Anthropic: sdk.default, marked: marked.marked, DOMPurify: purify.default };
+  }
+  return libs;
+}
+async function getClient() {
+  const { Anthropic } = await loadLibs();
+  return new Anthropic({
+    apiKey: settings.key || 'proxy-managed',
+    baseURL: settings.base || undefined,
+    dangerouslyAllowBrowser: true,     // static site: the user supplies their own key
+  });
+}
+
+const TOOLS = [
+  {
+    name: 'search_ontology',
+    description: 'Keyword search over CEDS ontology terms (labels, notations, IDs and definitions). Returns the best matches with their IDs, kinds and short definitions. Use several short keyword searches rather than one long phrase.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Keywords, e.g. "enrollment" or "grade level".' },
+        kind: { type: 'string', enum: ['class', 'optionset', 'property', 'value'], description: 'Optional: only return this kind of term.' },
+        limit: { type: 'integer', description: 'Max results (default 15, max 40).' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_term',
+    description: 'Get full details for one CEDS term by ID (e.g. C200275, P000097, NI000361113285): definition, hierarchy, properties (own and inherited), domain/range, allowed option values, and which properties point to it.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The term ID.' },
+        max_items: { type: 'integer', description: 'Max items to list per section (default 60, max 300).' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+  },
+];
+
+function brief(id) {
+  const t = get(id);
+  return t ? { id, kind: KIND[t.kind], label: t.name } : { id, label: prettyExternal(id) };
+}
+function toolGetTerm({ id, max_items }) {
+  const n = Math.min(Math.max(max_items || 60, 1), 300);
+  let t = get(String(id).trim());
+  if (!t) t = search(String(id), { limit: 1 })[0];
+  if (!t) return { error: `No term found for "${id}". Use search_ontology to find the right ID.` };
+  const o = { id: t.id, kind: KIND[t.kind], label: t.name, notation: t.notation || undefined, definition: def(t) || undefined,
+              comment: t.comment && t.comment !== def(t) ? t.comment : undefined, deprecated: t.deprecated || undefined };
+  const list = (ids, f = brief) => { const a = ids.slice(0, n).map(f); if (ids.length > n) a.push({ more: ids.length - n }); return a; };
+  const propRow = pid => { const p = get(pid); return { id: pid, label: p.name, range: p.range.map(r => name(r)), range_ids: p.range }; };
+  if (t.kind === 'class') {
+    o.superclasses = t.supers.map(brief);
+    o.hierarchy_path = superChain(t.id).map(x => name(x));
+    o.subclasses = list((subclasses.get(t.id) || []).filter(x => get(x)?.kind === 'class'));
+    o.restrictions = t.restrictions.length ? t.restrictions : undefined;
+    o.own_properties = list(propsByDomain.get(t.id) || [], propRow);
+    o.inherited_properties = ancestors(t.id).filter(a => (propsByDomain.get(a) || []).length)
+      .map(a => ({ from: brief(a), count: propsByDomain.get(a).length, sample: (propsByDomain.get(a) || []).slice(0, 15).map(x => name(x)) }));
+    o.properties_pointing_here = list(propsByRange.get(t.id) || [], pid => ({ ...brief(pid), on: get(pid).domain.map(x => name(x)) }));
+  } else if (t.kind === 'optionset') {
+    const vals = (valuesByScheme.get(t.id) || []).map(get).sort((a, b) => a.notation.localeCompare(b.notation, undefined, { numeric: true }));
+    o.value_count = vals.length;
+    o.values = list(vals.map(v => v.id), vid => { const v = get(vid); return { id: vid, code: v.notation, label: v.name }; });
+    o.used_by_properties = list(propsByRange.get(t.id) || [], pid => ({ ...brief(pid), on: get(pid).domain.map(x => name(x)) }));
+  } else if (t.kind === 'property') {
+    o.domain = t.domain.map(brief);
+    o.range = t.range.map(brief);
+    o.range_kind = rangeKindWord(t);
+    if (Object.keys(t.facets).length) o.constraints = t.facets;
+    const r = get(t.range[0]);
+    if (r?.kind === 'optionset') o.allowed_values_preview = (valuesByScheme.get(r.id) || []).slice(0, 20).map(v => `${get(v).notation}: ${get(v).name}`);
+  } else if (t.kind === 'value') {
+    o.option_set = t.scheme ? brief(t.scheme) : undefined;
+    o.code = t.notation;
+  }
+  if (t.history.length) o.recent_changes = t.history.slice(-3).map(h => `${h.changeVersion || ''}: ${h.changeDescription || ''}`);
+  return o;
+}
+function toolSearch({ query, kind, limit }) {
+  const rs = search(String(query || ''), { kind, limit: Math.min(Math.max(limit || 15, 1), 40) });
+  if (!rs.length) return { results: [], hint: 'No matches. Try a synonym, a shorter keyword, or a different kind.' };
+  return { results: rs.map(t => ({ id: t.id, kind: KIND[t.kind], label: t.name, ...(t.kind === 'value' ? { option_set: name(t.scheme), code: t.notation } : {}), definition: short(def(t), 200), deprecated: t.deprecated || undefined })) };
+}
+function runTool(tu) {
+  const input = tu.input && typeof tu.input === 'object' ? tu.input : null;
+  try {
+    if (tu.name === 'search_ontology' && typeof input?.query === 'string') return { label: `Searched “${input.query}”`, out: toolSearch(input) };
+    if (tu.name === 'get_term' && typeof input?.id === 'string') return { label: `Looked up ${get(input.id)?.name || input.id}`, out: toolGetTerm(input) };
+    return { label: `Bad tool call`, out: { error: `Invalid input for ${tu.name}.` }, isError: true };
+  } catch (err) {
+    return { label: `Tool error`, out: { error: String(err) }, isError: true };
+  }
+}
+
+function systemPrompt() {
+  return `You are a friendly guide to the Common Education Data Standards (CEDS) Ontology, version ${ontologyVersion}. You help people understand what CEDS terms mean and how they fit together. Many users are not data modelers, such as program staff, analysts and policy people, so explain in plain language and avoid RDF jargon unless asked.
+
+How this ontology is organized:
+- Classes are kinds of things education data describes (e.g. people, organizations, enrollments). They form a hierarchy under "Base CEDS Resource" (C000000), and a class inherits the properties of its superclasses.
+- Option Sets are controlled vocabularies (skos:ConceptScheme): a fixed list of allowed values. Their IDs also start with C.
+- Properties (IDs start with P) are attributes or relationships. "Domain" = the classes that can have the property. "Range" = what kind of value it holds: plain data (string, date, number), an option set, or another class.
+- Option Values (IDs start with NI) are the entries in an option set. Each has a code (notation) and a definition.
+
+How to answer:
+- Always look terms up with the tools before answering. Never guess IDs, definitions or allowed values. If the ontology doesn't cover something, say so plainly.
+- Start with a direct answer in 1-3 sentences, then add detail only if it helps. Use short bullet lists or small tables for lists of properties or values. Keep answers concise.
+- Every time you mention a CEDS term, link it with markdown in exactly this form: [Label](#/term/ID), for example [Person](#/term/C200275). Users click these links to open the term in a side panel. Only link IDs you have seen in tool results.
+- When explaining how to record something, walk through the path: which class, which property, and which option set or value.
+- The user's message may begin with a bracketed note about what they are viewing in the side panel and the breadcrumb trail of terms they visited. Use it to resolve words like "this" or "it", but answer the question they asked.`;
+}
+
+/* =====================================================================
+   3b. Demo mode: answers built locally from the ontology (no API key, no AI)
+   ===================================================================== */
+const sortByCode = ids => ids.map(get).sort((a, b) => a.notation.localeCompare(b.notation, undefined, { numeric: true }));
+const p = html => `<p>${html}</p>`;
+const a_an = w => /^[aeiou]/i.test(w) ? 'an' : 'a';
+
+function valuesTable(schemeId, max = 30) {
+  const vals = sortByCode(valuesByScheme.get(schemeId) || []);
+  if (!vals.length) return p('<span class="muted">This option set has no values listed.</span>');
+  return `<table><thead><tr><th>Code</th><th>Value</th></tr></thead><tbody>${vals.slice(0, max).map(v => `<tr><td><code>${esc(v.notation)}</code></td><td>${link(v.id)}</td></tr>`).join('')}</tbody></table>`
+    + (vals.length > max ? p(`…and ${vals.length - max} more. ${link(schemeId, 'Open the option set')} to see them all.`) : '');
+}
+function propList(ids, max = 8) {
+  if (!ids.length) return '';
+  return `<ul>${ids.slice(0, max).map(id => `<li>${link(id)}: ${rangeHtml(get(id))}</li>`).join('')}</ul>`
+    + (ids.length > max ? p(`<span class="muted">…plus ${ids.length - max} more.</span>`) : '');
+}
+const inheritedCount = id => ancestors(id).reduce((n, a) => n + (propsByDomain.get(a) || []).length, 0);
+
+function sampleValue(prop) {
+  const r = prop.range[0] || '';
+  const fmt = prop.facets.textFormat;
+  if (get(r)?.kind === 'optionset') {
+    const v = sortByCode(valuesByScheme.get(r) || [])[0];
+    return v ? `<code>${esc(v.notation)}</code> (${link(v.id)})` : '<i>a value from</i> ' + link(r);
+  }
+  if (get(r)?.kind === 'class') return `<i>a link to ${a_an(name(r))}</i> ${link(r)}`;
+  if (/date/i.test(r)) return '<code>2025-08-20</code>';
+  if (/boolean/i.test(r)) return '<code>true</code>';
+  if (/int|decimal|float|double/i.test(r)) return '<code>3</code>';
+  if (fmt) return `<code>${esc(fmt)}</code> <span class="muted">(format)</span>`;
+  return '<code>"…"</code>';
+}
+
+/** One answer about a single term. mode = explain | example | related */
+function describeTerm(t, mode = 'explain') {
+  const out = [];
+  const kindWord = KIND[t.kind];
+  if (mode === 'explain') {
+    out.push(p(`${link(t.id)} is ${a_an(kindWord)} <b>${esc(kindWord.toLowerCase())}</b> in the CEDS Ontology. ${esc(def(t) || 'It has no definition in the ontology.')}`));
+    if (t.deprecated) out.push(p('<b>Note:</b> this term is deprecated, so avoid it in new work.'));
+  }
+  if (t.kind === 'class') {
+    const chain = superChain(t.id);
+    const own = propsByDomain.get(t.id) || [];
+    const subs = (subclasses.get(t.id) || []).filter(x => get(x)?.kind === 'class');
+    const refs = propsByRange.get(t.id) || [];
+    if (mode === 'explain') {
+      if (chain.length) out.push(p(`It is a kind of ${link(chain[chain.length - 1])}${chain.length > 1 ? ` (hierarchy: ${chain.map(x => link(x)).join(' › ')} › ${esc(t.name)})` : ''}, so it inherits ${inheritedCount(t.id)} properties from above.`));
+      if (own.length) out.push(p(`<b>Its own properties</b> (${own.length}):`) + propList(own));
+      if (subs.length) out.push(p(`<b>More specific kinds:</b> ${subs.slice(0, 8).map(x => link(x)).join(', ')}${subs.length > 8 ? ` and ${subs.length - 8} more` : ''}.`));
+    } else if (mode === 'example') {
+      const pick = own.slice(0, 6);
+      out.push(p(`Here is a simplified example of one ${link(t.id)} record. It shows a few of its own properties with made-up values:`));
+      out.push(pick.length ? `<table><thead><tr><th>Property</th><th>Example value</th></tr></thead><tbody>${pick.map(id => `<tr><td>${link(id)}</td><td>${sampleValue(get(id))}</td></tr>`).join('')}</tbody></table>`
+        : p('<span class="muted">This class has no properties of its own. Its data comes from the properties it inherits.</span>'));
+      if (t.restrictions.length) out.push(p(`For this class, ${t.restrictions.map(r => `${link(r.onProperty)} must use ${link(r.allValuesFrom || r.someValuesFrom || '')}`).join('; ')}.`));
+    } else {
+      if (chain.length) out.push(p(`<b>Above it:</b> ${chain.map(x => link(x)).join(' › ')}`));
+      if (subs.length) out.push(p(`<b>Below it:</b> ${subs.slice(0, 10).map(x => link(x)).join(', ')}${subs.length > 10 ? ` and ${subs.length - 10} more` : ''}`));
+      const linksOut = own.filter(id => get(get(id).range[0])?.kind === 'class');
+      if (linksOut.length) out.push(p(`<b>It links to:</b>`) + `<ul>${linksOut.slice(0, 10).map(id => `<li>${link(get(id).range[0])} through ${link(id)}</li>`).join('')}</ul>`);
+      if (refs.length) out.push(p(`<b>Other classes link to it:</b>`) + `<ul>${refs.slice(0, 10).map(id => `<li>${get(id).domain.map(x => link(x)).join(', ')} through ${link(id)}</li>`).join('')}</ul>`);
+      const sets = own.filter(id => get(get(id).range[0])?.kind === 'optionset');
+      if (sets.length) out.push(p(`<b>Option sets it uses:</b> ${sets.slice(0, 10).map(id => link(get(id).range[0])).join(', ')}${sets.length > 10 ? ` and ${sets.length - 10} more` : ''}`));
+    }
+  } else if (t.kind === 'optionset') {
+    const users = propsByRange.get(t.id) || [];
+    const usage = users.length ? `${users.slice(0, 5).map(x => `${link(x)} on ${get(x).domain.map(d => link(d)).join(', ')}`).join('; ')}` : '';
+    if (mode === 'explain') {
+      out.push(p(`It is a fixed list of ${(valuesByScheme.get(t.id) || []).length} allowed values. Each value has a code:`) + valuesTable(t.id, 15));
+      if (usage) out.push(p(`<b>Where it is used:</b> ${usage}.`));
+    } else if (mode === 'example') {
+      const v = sortByCode(valuesByScheme.get(t.id) || [])[0];
+      const prop = get(users[0]);
+      out.push(p(prop && v ? `When a ${link(prop.domain[0] || '')} record is filled in, ${link(prop.id)} holds one code from this list. For example, the code <code>${esc(v.notation)}</code> means “${esc(v.name)}”.`
+        : `Data that uses this option set stores one of its codes instead of free text.`));
+    } else {
+      out.push(p(users.length ? `<b>Properties that use it:</b>` + `<ul>${users.map(x => `<li>${link(x)} on ${get(x).domain.map(d => link(d)).join(', ')}</li>`).join('')}</ul>` : 'No property uses this option set directly.'));
+    }
+  } else if (t.kind === 'property') {
+    const r = get(t.range[0]);
+    if (mode === 'explain') {
+      out.push(p(`<b>Used on:</b> ${t.domain.map(x => link(x)).join(', ') || '—'}. <b>Holds:</b> ${rangeHtml(t)} (${esc(rangeKindWord(t))}).`));
+      const c = Object.entries(t.facets).map(([k, v]) => `${esc(FACET_LABEL[k] || k)}: ${esc(v)}`);
+      if (c.length) out.push(p(`<b>Rules:</b> ${c.join('; ')}.`));
+      if (r?.kind === 'optionset') out.push(p(`<b>Allowed values</b> come from ${link(r.id)}:`) + valuesTable(r.id, 10));
+    } else if (mode === 'example') {
+      out.push(p(`On ${a_an(name(t.domain[0] || ''))} ${link(t.domain[0] || '')} record, ${link(t.id)} might be ${sampleValue(t)}.`));
+    } else {
+      out.push(p(`It connects ${t.domain.map(x => link(x)).join(', ') || 'nothing'} to ${rangeHtml(t)}.`));
+      if (r && !r.external) out.push(describeTerm(r, 'explain'));
+    }
+  } else if (t.kind === 'value') {
+    const s = get(t.scheme);
+    const users = s ? propsByRange.get(s.id) || [] : [];
+    if (mode === 'explain') out.push(p(`It is code <code>${esc(t.notation)}</code> in the option set ${s ? link(s.id) : '—'}, which has ${(valuesByScheme.get(t.scheme) || []).length} values.`));
+    else if (mode === 'example') out.push(p(users.length ? `If a ${link(get(users[0]).domain[0] || '')} record has ${link(users[0])} = <code>${esc(t.notation)}</code>, that means “${esc(t.name)}”.` : `Data would store the code <code>${esc(t.notation)}</code> to mean “${esc(t.name)}”.`));
+    else out.push(p(`It belongs to ${s ? link(s.id) : '—'}${users.length ? `, which is used by ${users.map(x => link(x)).join(', ')}` : ''}.`) + (s ? valuesTable(s.id, 12) : ''));
+  }
+  return out.join('');
+}
+
+const STOP = new Set('a an and are as at be by can could do does for from give has have how i in into is it its me mean means meaning of on or show tell that the their there this to use used using what whats when where which who why with would you your about explain represented represent recorded record stored describe defined define definition ceds ontology term terms'.split(' '));
+
+/** Scripted answers for the suggested questions. */
+const DEMO_SCRIPTS = [
+  {
+    match: /what is ceds|how is (this|the) ontology organi[sz]ed/i,
+    answer: () => {
+      const n = k => ALL.filter(t => t.kind === k).length.toLocaleString();
+      const enroll = search('enrollment', { kind: 'class', limit: 1 })[0];
+      const ex = get('C000361');
+      return p(`<b>CEDS</b> (Common Education Data Standards) is a shared vocabulary for education data, from early learning through K12, postsecondary and the workforce. This ontology is CEDS ${esc(ontologyVersion)} written in RDF, so both people and software can read it.`)
+        + p('It is built from four kinds of terms:')
+        + `<table><thead><tr><th>Kind</th><th>How many</th><th>Example</th></tr></thead><tbody>
+            <tr><td>${badge('class')} Classes</td><td>${n('class')}</td><td>${link('C200275')}${enroll ? ', ' + link(enroll.id) : ''}</td></tr>
+            <tr><td>${badge('property')} Properties</td><td>${n('property')}</td><td>${link('P000097')}</td></tr>
+            <tr><td>${badge('optionset')} Option sets</td><td>${n('optionset')}</td><td>${ex ? link(ex.id) : ''}</td></tr>
+            <tr><td>${badge('value')} Option values</td><td>${n('value')}</td><td>${ex ? link((valuesByScheme.get(ex.id) || [])[0]) : ''}</td></tr></tbody></table>`
+        + p(`Every class sits under ${link(BASE_ID)}. A class inherits the properties of the classes above it. Open <a href="#/">Home</a> in the side panel to browse the full hierarchy.`);
+    },
+  },
+  {
+    match: /enrol+ment/i,
+    answer: q => {
+      const k12 = /k-?12|school/i.test(q) ? search('K12 Student Enrollment', { kind: 'class', limit: 1 })[0] : null;
+      const enroll = get('C200402') || search('enrollment', { kind: 'class', limit: 1 })[0];
+      if (!enroll) return null;
+      return describeTerm(enroll, 'explain')
+        + (enroll.restrictions.length ? p(`<b>Rules specific to enrollment:</b> ${enroll.restrictions.map(r => `${link(r.onProperty)} must use ${link(r.allValuesFrom || r.someValuesFrom || '')}`).join('; ')}.`) : '')
+        + (k12 ? p(`For K12 schools, ${link(k12.id)} adds K12-specific details: ${esc(short(def(k12), 160))}`) + propList(propsByDomain.get(k12.id) || [], 6) : '')
+        + p('<b>In short:</b> an enrollment connects a person to an organization, such as a school, over a period of time. Dates, status and other details are recorded on the enrollment, not on the person.');
+    },
+  },
+  {
+    match: /(allowed )?values? for (.+)|options? for (.+)|codes? for (.+)/i,
+    answer: q => {
+      const m = q.match(/(?:values?|options?|codes?) for (.+?)\??$/i);
+      const topic = (m ? m[1] : q).replace(/^(the|a|an)\s+/i, '');
+      const set = search(topic, { kind: 'optionset', limit: 1 })[0];
+      if (!set) return null;
+      return p(`The allowed values for ${esc(topic)} come from the option set ${link(set.id)}. ${esc(def(set))}`) + valuesTable(set.id, 40)
+        + ((propsByRange.get(set.id) || []).length ? p(`It is used by ${(propsByRange.get(set.id) || []).map(x => `${link(x)} on ${get(x).domain.map(d => link(d)).join(', ')}`).join('; ')}.`) : '');
+    },
+  },
+  {
+    match: /difference between|class.*property.*option set/i,
+    answer: () => {
+      const prop = get('P000097'), set = get('C000361');
+      return p(`These are the three main building blocks. They fit together like this: <b>a class has properties, and a property can draw its values from an option set.</b>`)
+        + `<ul>
+          <li>${badge('class')} <b>Class</b>: a kind of thing, such as ${link('C200275')} or ${link('C200402')}.</li>
+          <li>${badge('property')} <b>Property</b>: an attribute or relationship of a class. For example, ${link(prop.id)} is recorded on ${prop.domain.map(x => link(x)).join(', ')} and holds ${rangeHtml(prop)}.</li>
+          <li>${badge('optionset')} <b>Option Set</b>: a fixed list of allowed codes. For example, ${link(set.id)} contains values such as ${sortByCode(valuesByScheme.get(set.id) || []).slice(0, 2).map(v => `<code>${esc(v.notation)}</code> ${link(v.id)}`).join(' and ')}.</li>
+          <li>${badge('value')} <b>Option Value</b>: one entry in an option set.</li></ul>`
+        + p('Click any of these links to open it in the side panel. The panel has a short “What is a …?” explanation for every term.');
+    },
+  },
+];
+
+/** Demo answer for any question: scripted if it matches, otherwise keyword search. */
+function demoAnswer(question, { termId, mode } = {}) {
+  if (termId) return describeTerm(get(termId), mode);
+  for (const s of DEMO_SCRIPTS) if (s.match.test(question)) { const a = s.answer(question); if (a) return a; }
+
+  // "this"/"it" refers to the term open in the side panel
+  if (currentId && /\b(this|it)\b/i.test(question)) {
+    const mode = /example/i.test(question) ? 'example' : /relat|connect|link/i.test(question) ? 'related' : 'explain';
+    return describeTerm(get(currentId), mode);
+  }
+  const kind = /\b(values?|options?|codes?|list)\b/i.test(question) ? 'optionset' : /\bpropert/i.test(question) ? 'property' : /\bclass/i.test(question) ? 'class' : undefined;
+  const META = new Set(['values', 'value', 'options', 'option', 'codes', 'code', 'list', 'property', 'properties', 'class', 'classes', 'allowed']);
+  const words = question.toLowerCase().replace(/'s\b/g, '').replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/)
+    .filter(w => w.length > 1 && !STOP.has(w) && !STOP.has(w.replace(/s$/, '')) && !META.has(w));
+  if (!words.length) return p(`Try asking about a specific topic, such as <i>assessment</i>, <i>disability</i> or <i>graduation</i>, or browse from <a href="#/">Home</a>.`);
+
+  // Rank every term by how many query words appear in its name (most important) or its definition.
+  const stems = words.map(w => /[^su]s$/.test(w) && w.length > 4 ? w.slice(0, -1) : w);
+  const phrase = stems.join(' ');
+  const KIND_W = { class: 2, optionset: 1.5, property: 1.5, value: 0 };
+  const scored = [];
+  for (const t of ALL) {
+    let inName = 0, inAny = 0;
+    for (const w of stems) { if (t.nameLC.includes(w)) inName++; if (t.hay.includes(w)) inAny++; }
+    if (!inAny) continue;
+    let s = inName * 3 + inAny + (KIND_W[t.kind] || 0) - (t.deprecated ? 3 : 0) - t.name.length / 60;
+    if (t.nameLC === phrase) s += t.kind === 'value' ? 1 : 6;   // many option values share generic names
+    else if (t.nameLC.includes(phrase)) s += t.kind === 'value' ? 0 : 3;
+    if (kind && t.kind === kind) s += 4;
+    scored.push([s, t, inAny]);
+  }
+  scored.sort((a, b) => b[0] - a[0]);
+  const best = scored[0]?.[2] || 0;
+  const unknownWord = stems.some(w => w.length > 3 && !scored.some(x => x[1].hay.includes(w)));
+  let hits = [], partial = false;
+  if (best && best * 2 >= stems.length && !(stems.length > 1 && best < 2 && unknownWord)) {
+    hits = scored.slice(0, 6).map(x => x[1]);
+    partial = best < stems.length;
+  }
+  if (!hits.length) return p(`I couldn't find a term matching “${esc(question)}”. Try a shorter keyword, such as <i>assessment</i>, <i>disability</i> or <i>graduation</i>, or browse from <a href="#/">Home</a>.`);
+  const [top, ...rest] = hits;
+  return (partial ? p(`<span class="muted">No exact match. Here is the closest one:</span>`) : '')
+    + describeTerm(top, 'explain')
+    + (rest.length ? p('<b>Other matches:</b>') + `<ul>${rest.map(t => `<li>${badge(t.kind)} ${link(t.id)} <span class="muted">${esc(short(def(t), 90))}</span></li>`).join('')}</ul>` : '');
+}
+
+/* ---------- chat UI ---------- */
+let history = [];       // full Messages API history, append-only
+let busy = false;
+const log = $('#chat-log'), input = $('#chat-input'), sendBtn = $('#send-btn'), statusEl = $('#chat-status');
+
+const SUGGESTIONS = [
+  'What is CEDS, and how is this ontology organized?',
+  "How is a student's enrollment in a school represented?",
+  'What are the allowed values for grade level?',
+  'What is the difference between a Class, a Property and an Option Set?',
+];
+$('#suggestions').innerHTML = SUGGESTIONS.map(s => `<button class="suggestion" type="button">${esc(s)}</button>`).join('');
+$('#suggestions').addEventListener('click', e => { const b = e.target.closest('.suggestion'); if (b) ask_(b.textContent); });
+
+function updateStatus() {
+  statusEl.innerHTML = settings.key || settings.base
+    ? `Using ${esc(settings.model)} · answers come from the Claude API and may contain mistakes. Check the side panel.`
+    : `Demo mode: answers are built from the ontology by keyword lookup, without AI.`;
+}
+statusEl.addEventListener('click', e => { if (e.target.id === 'open-settings-2') openSettings(); });
+
+function addMsg(role, html) {
+  $('#welcome')?.remove();
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = role === 'user' ? `<div class="bubble">${esc(html)}</div>` : `<div class="tools"></div><div class="bubble typing"></div>`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+/** Render Claude's markdown safely and turn bare CEDS IDs into links. */
+function renderMarkdown(el, md) {
+  const { marked, DOMPurify } = libs;
+  el.innerHTML = DOMPurify.sanitize(marked.parse(md, { breaks: false, gfm: true }), { ADD_ATTR: ['target'] });
+  for (const a of el.querySelectorAll('a[href]')) {
+    const h = a.getAttribute('href');
+    const m = h.match(/^#\/term\/(.+)$/);
+    if (m) {
+      const t = get(decodeURIComponent(m[1]));
+      a.className = t ? `tlink k-${t.kind}` : 'muted';
+      if (!t) a.removeAttribute('href');
+    } else if (/^https?:/i.test(h)) { a.target = '_blank'; a.rel = 'noopener'; }
+  }
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.parentElement.closest('a, code, pre') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  const nodes = [];
+  while (walker.nextNode()) if (/\b(C\d{6}|P\d{6}|NI\d{6,})\b/.test(walker.currentNode.nodeValue)) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    const span = document.createElement('span');
+    span.innerHTML = esc(n.nodeValue).replace(/\b(C\d{6}|P\d{6}|NI\d{6,})\b/g, id => get(id) ? link(id, id) : id);
+    n.replaceWith(span);
+  }
+}
+
+function contextNote() {
+  if (!currentId) return '';
+  const t = get(currentId);
+  const crumbs = trail.map(id => `${name(id)} (${id})`).join(' › ');
+  return `[Side panel: the user is viewing the ${KIND[t.kind]} "${t.name}" (${t.id}). Breadcrumb trail: ${crumbs}]\n\n`;
+}
+
+const useClaude = () => !!(settings.key || settings.base);
+
+async function ask_(question, opts = {}) {
+  question = (question || '').trim();
+  if (!question || busy) return;
+  if (view === 'explore') setView('split');
+  if (!useClaude()) return askDemo(question, opts);
+  busy = true; sendBtn.disabled = true; input.value = ''; autosize();
+  addMsg('user', question);
+  const turn = addMsg('assistant');
+  const bubble = turn.querySelector('.bubble'), chips = turn.querySelector('.tools');
+  const historyLen = history.length;
+  history.push({ role: 'user', content: contextNote() + question });
+
+  let shown = '';
+  try {
+    const { Anthropic } = await loadLibs();
+    const client = await getClient();
+    const model = settings.model;
+    for (let step = 0; step < 14; step++) {
+      const params = {
+        model,
+        max_tokens: 16000,
+        system: systemPrompt(),
+        tools: TOOLS,
+        messages: history,
+        output_config: { effort: 'medium' },
+        cache_control: { type: 'ephemeral' },
+      };
+      if (FALLBACK_MODELS.has(model)) { params.betas = ['server-side-fallback-2026-07-01']; params.fallbacks = 'default'; }
+
+      const stream = client.beta.messages.stream(params);
+      let live = '';
+      stream.on('text', delta => { live += delta; renderMarkdown(bubble, shown + live); log.scrollTop = log.scrollHeight; });
+      const msg = await stream.finalMessage();
+      history.push({ role: 'assistant', content: msg.content });
+
+      // Re-render from the final message (authoritative even if a fallback model took over mid-stream).
+      const text = msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+      if (text) shown += (shown ? '\n\n' : '') + text;
+      renderMarkdown(bubble, shown);
+
+      if (msg.stop_reason === 'refusal') {
+        turn.insertAdjacentHTML('beforeend', `<div class="note">Claude declined to answer this request${msg.stop_details?.category ? ` (${esc(msg.stop_details.category)})` : ''}. Try rephrasing.</div>`);
+        break;
+      }
+      if (msg.stop_reason === 'pause_turn') continue;
+      const uses = msg.content.filter(b => b.type === 'tool_use');
+      if (msg.stop_reason === 'max_tokens') {
+        turn.insertAdjacentHTML('beforeend', `<div class="note">The answer was cut off because it hit the length limit.</div>`);
+        if (uses.length) history.pop();   // never run a truncated tool call
+        break;
+      }
+      if (!uses.length) break;
+      const results = uses.map(tu => {
+        const r = runTool(tu);
+        chips.insertAdjacentHTML('beforeend', `<span class="tool-chip">🔎 ${esc(r.label)}</span>`);
+        return { type: 'tool_result', tool_use_id: tu.id, content: JSON.stringify(r.out), ...(r.isError ? { is_error: true } : {}) };
+      });
+      history.push({ role: 'user', content: results });
+      if (step === 13) turn.insertAdjacentHTML('beforeend', `<div class="note">Stopped after many lookups. Ask a narrower question.</div>`);
+    }
+    if (!shown) bubble.innerHTML = '<span class="muted">(No answer text was returned.)</span>';
+  } catch (err) {
+    history.length = historyLen;   // drop the incomplete turn so the conversation stays valid
+    const A = libs?.Anthropic;
+    let msg = err?.message || String(err);
+    if (A && err instanceof A.AuthenticationError) msg = 'The API key was rejected. Open Claude settings and check it.';
+    else if (A && err instanceof A.PermissionDeniedError) msg = 'This API key does not have access to that model or feature.';
+    else if (A && err instanceof A.RateLimitError) msg = 'Rate limited by the Claude API. Wait a moment and try again.';
+    else if (A && err instanceof A.APIConnectionError) msg = 'Could not reach the Claude API. Check your network or the API base URL.';
+    else if (A && err instanceof A.APIError) msg = `Claude API error ${err.status ?? ''}: ${err.message}`;
+    else if (!libs) msg = 'Could not load the Claude SDK from the CDN (esm.sh). Check your network. ' + msg;
+    turn.insertAdjacentHTML('beforeend', `<div class="note error">${esc(msg)}</div>`);
+    if (!shown) bubble.remove();
+  } finally {
+    bubble.classList.remove('typing');
+    busy = false; sendBtn.disabled = false; input.focus();
+    log.scrollTop = log.scrollHeight;
+  }
+}
+
+async function askDemo(question, opts) {
+  busy = true; sendBtn.disabled = true; input.value = ''; autosize();
+  addMsg('user', question);
+  const turn = addMsg('assistant');
+  const bubble = turn.querySelector('.bubble');
+  turn.querySelector('.tools').innerHTML = '<span class="tool-chip">Demo answer · built from the ontology, no AI</span>';
+  await new Promise(r => setTimeout(r, 250));
+  try {
+    bubble.innerHTML = demoAnswer(question, opts);
+  } catch (err) {
+    console.error(err);
+    bubble.innerHTML = '';
+    turn.insertAdjacentHTML('beforeend', `<div class="note error">Could not build an answer: ${esc(err.message)}</div>`);
+  }
+  bubble.classList.remove('typing');
+  busy = false; sendBtn.disabled = false;
+  log.scrollTop = log.scrollHeight;
+}
+
+function autosize() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; }
+input.addEventListener('input', autosize);
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask_(input.value); } });
+$('#chat-form').addEventListener('submit', e => { e.preventDefault(); ask_(input.value); });
+$('#new-chat').addEventListener('click', () => {
+  if (busy) return;
+  history = [];
+  log.innerHTML = '';
+  log.insertAdjacentHTML('beforeend', `<div id="welcome"><h2>New conversation</h2><div>Ask anything about the CEDS Ontology.</div><div class="suggestions" id="suggestions">${SUGGESTIONS.map(s => `<button class="suggestion" type="button">${esc(s)}</button>`).join('')}</div></div>`);
+  $('#suggestions').addEventListener('click', e => { const b = e.target.closest('.suggestion'); if (b) ask_(b.textContent); });
+});
+
+/* ---------- settings dialog ---------- */
+const dlg = $('#settings');
+function openSettings() {
+  $('#s-key').value = settings.key; $('#s-model').value = settings.model; $('#s-base').value = settings.base;
+  dlg.showModal();
+}
+$('#settings-btn').addEventListener('click', openSettings);
+$('#s-clear').addEventListener('click', () => { localStorage.removeItem('ceds-claude-key'); $('#s-key').value = ''; updateStatus(); });
+dlg.addEventListener('close', () => {
+  if (dlg.returnValue !== 'save') return;
+  const set = (k, v) => v ? localStorage.setItem(k, v) : localStorage.removeItem(k);
+  set('ceds-claude-key', $('#s-key').value.trim());
+  set('ceds-claude-model', $('#s-model').value);
+  set('ceds-claude-base', $('#s-base').value.trim().replace(/\/+$/, ''));
+  updateStatus();
+});
+
+/* =====================================================================
+   4. Boot
+   ===================================================================== */
+async function boot() {
+  const lt = $('#loading-text'), bar = $('#loading-bar');
+  try {
+    const resp = await fetch(RDF_URL);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${RDF_URL}`);
+    const total = +resp.headers.get('content-length') || 0;
+    const reader = resp.body.getReader();
+    const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      lt.textContent = `Loading ontology… ${(got / 1048576).toFixed(1)} MB`;
+      bar.style.width = total && total >= got ? `${Math.round(got / total * 80)}%` : `${Math.min(80, 10 + got / 300000)}%`;
+    }
+    lt.textContent = 'Reading terms…'; bar.style.width = '88%';
+    await new Promise(r => setTimeout(r, 30));
+    const text = new TextDecoder('utf-8').decode(await new Blob(chunks).arrayBuffer());
+    parseRdf(text);
+    buildIndexes();
+    $('#ver').textContent = 'v' + ontologyVersion;
+    $('#loading').remove();
+    window.cedsExplorer = { terms, search, getTerm: toolGetTerm, searchTool: toolSearch };   // for debugging in the console
+    updateStatus();
+    route();
+  } catch (err) {
+    lt.innerHTML = `<div class="note error" style="max-width:520px">Could not load the ontology: ${esc(err.message)}<br><br>If you opened this file directly from disk, serve the folder over HTTP instead (for example <code>python -m http.server</code>) or open the GitHub Pages site.</div>`;
+    bar.parentElement.remove();
+    console.error(err);
+  }
+}
+boot();
+</script>
+</body>
+</html>

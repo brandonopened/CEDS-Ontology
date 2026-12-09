@@ -20,6 +20,24 @@ The Ontology's primary files are in the [src](https://github.com/CEDStandards/CE
 
 Additional resources are available in the [doc](https://github.com/CEDStandards/CEDS-Ontology/tree/main/doc) folder, including the CEDS Ontology Guide, which provides further detail on the entities within the Ontology, and an interactive graph explorer for visualizing Ontology classes and their relationships.
 
+### Ontology Explorer (web page)
+
+[`index.html`](index.html) is a browser-based explorer for the ontology. It reads `src/CEDS-Ontology.rdf` directly, so it always reflects the current file. It offers:
+
+- Search across classes, option sets, properties and option values.
+- A side panel that explains each term: its definition, place in the class hierarchy, properties (own and inherited), allowed values and edit history. A breadcrumb trail records the terms you visit.
+- A plain-language Q&A chat. By default it runs in **demo mode**, with no API key and no AI: answers are built from the ontology itself, and every term they mention links into the side panel. Suggested questions and the side panel's *Explain this*, *Show an example* and *How does this relate…* buttons give scripted answers. Other questions are matched by keyword.
+- **Explore / Split / Chat** buttons in the header (or Alt+1/2/3) switch between browsing full width, the term panel on top with the chat underneath (drag the divider to resize), and chatting full width.
+- Optional AI answers: entering an Anthropic API key under **AI settings** switches the chat to Claude, which looks terms up with the same data. The key stays in the user's browser. You can also point the page at a proxy that holds an organization's key.
+
+To publish it, enable GitHub Pages under *Settings → Pages* and deploy from the branch root. To run it locally, serve the folder over HTTP, because browsers block `fetch` from `file://` pages:
+
+```
+python -m http.server 8765
+```
+
+Then open http://localhost:8765.
+
 Additional resources may be added over time for reviewing and using the Ontology. Feel free to contribute any you create for community use.
 
 ## Versioning
