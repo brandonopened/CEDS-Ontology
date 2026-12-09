@@ -5,35 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CEDS Ontology Explorer</title>
 <link rel="icon" type="image/png" href="res/CEDS-Ontology-Logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Teko:wght@300;400;500&family=Nunito+Sans:wght@400;600;700&display=swap">
 <style>
+  /* AEM brand: navy #0B3855, blue #195E8A, sky #47BAFF, charcoal #4C4C4C; Teko headings, Avenir Next body */
   :root {
-    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f5; --border: #dde1e7;
-    --text: #1d2330; --muted: #5d6677; --accent: #1f5fae; --accent-soft: #e6eef9;
-    --k-class: #1f5fae; --k-optionset: #7a3fb0; --k-property: #1d7a4c; --k-value: #a5620b; --k-other: #5d6677;
-    --radius: 8px; --header-h: 56px;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --aem-navy: #0b3855; --aem-blue: #195e8a; --aem-sky: #47baff; --aem-charcoal: #4c4c4c; --aem-dark: #252525;
+    --bg: #f5f7f9; --surface: #ffffff; --surface-2: #eef2f5; --border: #d9dfe5;
+    --text: #2e2e2e; --muted: #6a6f75; --accent: var(--aem-blue); --accent-soft: #e5f4ff;
+    --k-class: #195e8a; --k-optionset: #6b4fa0; --k-property: #17806d; --k-value: #b0601a; --k-other: #6a6f75;
+    --radius: 4px; --header-h: 64px;
+    --font-head: "Teko", "Oswald", "Arial Narrow", sans-serif;
+    font-family: "Avenir Next", "Nunito Sans", "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.5; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.55; }
   a { color: var(--accent); }
   button { font: inherit; cursor: pointer; }
   input, select, textarea { font: inherit; color: inherit; }
 
   /* ---------- header ---------- */
   header {
-    height: var(--header-h); display: flex; align-items: center; gap: 14px; padding: 0 16px;
-    background: #14233c; color: #fff; position: relative; z-index: 5;
+    height: var(--header-h); display: flex; align-items: center; gap: 14px; padding: 0 20px;
+    background: #fff; color: var(--aem-navy); position: relative; z-index: 5;
+    border-bottom: 3px solid var(--aem-sky); box-shadow: 0 1px 6px rgba(11,56,85,.08);
   }
-  header img { height: 34px; width: auto; background: #fff; border-radius: 6px; padding: 2px; }
-  header h1 { font-size: 17px; font-weight: 600; margin: 0; white-space: nowrap; }
-  header .ver { font-size: 12px; opacity: .7; white-space: nowrap; }
-  #search-wrap { position: relative; flex: 1; max-width: 520px; margin-left: auto; }
+  header .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+  header .aem-logo { height: 30px; width: auto; }
+  header .brand-sep { width: 1px; height: 34px; background: var(--border); }
+  header .ceds-logo { height: 40px; width: auto; }
+  header h1 { font-family: var(--font-head); font-weight: 400; font-size: 27px; letter-spacing: .02em; text-transform: uppercase; margin: 4px 0 0; white-space: nowrap; line-height: 1; color: var(--aem-navy); }
+  header h1 b { font-weight: 400; color: var(--aem-sky); }
+  header .ver { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  #search-wrap { position: relative; flex: 1; max-width: 480px; margin-left: auto; }
   #search {
-    width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid #33476a;
-    background: #1e3253; color: #fff; outline: none;
+    width: 100%; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); outline: none;
   }
-  #search::placeholder { color: #a9b6cc; }
-  #search:focus { border-color: #7aa7e6; background: #23395e; }
+  #search::placeholder { color: var(--muted); }
+  #search:focus { border-color: var(--aem-sky); background: #fff; box-shadow: 0 0 0 3px rgba(71,186,255,.2); }
   #search-results {
     position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 60vh; overflow: auto;
     background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
@@ -44,8 +55,8 @@
   .sr-item:hover, .sr-item.active { background: var(--accent-soft); }
   .sr-item .sr-def { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sr-empty { padding: 12px; color: var(--muted); }
-  .hdr-btn { background: transparent; border: 1px solid #33476a; color: #fff; border-radius: 6px; padding: 6px 10px; white-space: nowrap; }
-  .hdr-btn:hover { background: #23395e; }
+  .hdr-btn { background: transparent; border: 1px solid var(--aem-navy); color: var(--aem-navy); border-radius: var(--radius); padding: 3px 12px 0; white-space: nowrap; font-family: var(--font-head); font-size: 19px; text-transform: uppercase; letter-spacing: .03em; }
+  .hdr-btn:hover { background: var(--aem-navy); color: #fff; }
 
   /* ---------- layout ---------- */
   /* Split view: term panel on top, chat underneath, draggable divider between them */
@@ -60,7 +71,7 @@
   /* ---------- chat ---------- */
   #chat-log { flex: 1; overflow-y: auto; padding: 20px 24px; }
   .msg { max-width: 780px; margin: 0 auto 18px; }
-  .msg.user .bubble { background: var(--accent-soft); border: 1px solid #c9d9f0; border-radius: 12px; padding: 10px 14px; margin-left: auto; width: fit-content; max-width: 85%; white-space: pre-wrap; }
+  .msg.user .bubble { background: var(--accent-soft); border: 1px solid #b9e2fb; border-radius: 10px; padding: 10px 14px; margin-left: auto; width: fit-content; max-width: 85%; white-space: pre-wrap; }
   .msg.assistant .bubble { padding: 2px 2px; }
   .msg.assistant .bubble p:first-child { margin-top: 0; }
   .msg.assistant .bubble table { border-collapse: collapse; margin: 8px 0; font-size: 14px; }
@@ -75,19 +86,23 @@
   @keyframes blink { 50% { opacity: 0; } }
 
   #welcome { max-width: 780px; margin: 6vh auto 0; text-align: center; color: var(--muted); }
-  #welcome h2 { color: var(--text); font-weight: 600; margin-bottom: 6px; }
+  #welcome h2 { font-family: var(--font-head); font-weight: 400; font-size: 32px; text-transform: uppercase; letter-spacing: .02em; color: var(--aem-navy); margin: 0 0 4px; }
+  #welcome h2 b { font-weight: 400; color: var(--aem-sky); }
   .suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 22px; text-align: left; }
   .suggestion { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; color: var(--text); text-align: left; }
-  .suggestion:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .suggestion { border-left: 3px solid var(--aem-sky); }
+  .suggestion:hover { border-color: var(--aem-sky); background: var(--accent-soft); }
 
   #chat-form { border-top: 1px solid var(--border); padding: 12px 24px 16px; background: var(--surface); }
   #chat-form .row { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
   #chat-input { flex: 1; resize: none; min-height: 44px; max-height: 180px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); outline: none; }
   #chat-input:focus { border-color: var(--accent); }
-  .btn { background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 10px 16px; }
+  .btn { background: var(--aem-navy); color: #fff; border: 1px solid var(--aem-navy); border-radius: var(--radius); padding: 8px 18px 5px; font-family: var(--font-head); font-size: 20px; text-transform: uppercase; letter-spacing: .04em; line-height: 1.2; }
+  .btn:hover:not(:disabled) { background: var(--aem-blue); border-color: var(--aem-blue); }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
-  .btn.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
-  .btn.small { padding: 5px 10px; font-size: 13px; }
+  .btn.secondary { background: var(--surface); color: var(--aem-navy); border: 1px solid var(--aem-navy); }
+  .btn.secondary:hover { background: var(--accent-soft); }
+  .btn.small { padding: 4px 12px 2px; font-size: 17px; }
   #chat-hint { max-width: 780px; margin: 6px auto 0; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
   .linklike { background: none; border: none; color: var(--accent); padding: 0; font-size: inherit; text-decoration: underline; }
 
@@ -107,13 +122,14 @@
   a.tlink:hover { border-bottom-style: solid; }
   .deprecated { text-decoration: line-through; opacity: .7; }
 
-  .term-head h2 { margin: 6px 0 2px; font-size: 22px; line-height: 1.25; }
+  .term-head h2 { margin: 8px 0 2px; font-family: var(--font-head); font-weight: 400; font-size: 34px; line-height: 1.05; text-transform: uppercase; letter-spacing: .01em; color: var(--aem-navy); }
   .term-meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .term-meta code { font-size: 12.5px; }
   .definition { font-size: 15.5px; margin: 14px 0; padding: 12px 14px; background: var(--surface); border-left: 4px solid var(--k, var(--accent)); border-radius: 0 var(--radius) var(--radius) 0; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; }
-  .card h3 { font-size: 14px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .card h3 { font-family: var(--font-head); font-weight: 400; font-size: 21px; line-height: 1.1; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .03em; color: var(--aem-navy); display: flex; align-items: center; gap: 8px; }
+  .card h3 .count { font-family: "Avenir Next", "Nunito Sans", sans-serif; }
   .card h3 .count { background: var(--surface-2); border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); text-transform: none; }
   .card details summary { cursor: pointer; color: var(--muted); font-size: 13.5px; margin: 6px 0; }
   .explain { font-size: 13.5px; color: var(--muted); background: var(--surface-2); border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
@@ -129,13 +145,11 @@
   .filter { width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; }
   .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 12px 0; }
-  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; border-top: 3px solid var(--k); }
-  .stat b { display: block; font-size: 22px; }
-  .stat span { font-size: 12.5px; color: var(--muted); }
+  .intro { font-size: 15.5px; color: var(--aem-charcoal); margin: 6px 0 4px; max-width: 760px; }
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-top: 16px; }
-  .tabs button { background: none; border: none; padding: 8px 12px; border-bottom: 2px solid transparent; color: var(--muted); }
-  .tabs button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  .tabs button { background: none; border: none; padding: 8px 14px 4px; border-bottom: 3px solid transparent; color: var(--muted); font-family: var(--font-head); font-size: 20px; text-transform: uppercase; letter-spacing: .03em; }
+  .tabs button:hover { color: var(--aem-navy); }
+  .tabs button.on { color: var(--aem-navy); border-bottom-color: var(--aem-sky); }
   .tree details { margin-left: 14px; }
   .tree > details, .tree > .leaf { margin-left: 0; }
   .tree summary { cursor: pointer; padding: 2px 0; }
@@ -149,17 +163,18 @@
   dialog { border: 1px solid var(--border); border-radius: 12px; padding: 0; width: min(520px, 92vw); }
   dialog::backdrop { background: rgba(10,20,40,.35); }
   dialog form { padding: 20px 22px; }
-  dialog h2 { margin: 0 0 6px; font-size: 18px; }
+  dialog h2 { margin: 0 0 6px; font-family: var(--font-head); font-weight: 400; font-size: 28px; text-transform: uppercase; color: var(--aem-navy); }
   dialog label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
   dialog input, dialog select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
   dialog .help { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
   /* ---------- view switch: explore / split / chat ---------- */
-  .views { display: flex; background: #1e3253; border: 1px solid #33476a; border-radius: 7px; padding: 2px; gap: 2px; }
-  .views button { background: none; border: none; color: #c5d1e4; padding: 4px 12px; border-radius: 5px; font-size: 13.5px; white-space: nowrap; }
-  .views button:hover { color: #fff; }
-  .views button.on { background: #fff; color: #14233c; font-weight: 600; }
+  .views { display: flex; border: 1px solid var(--aem-navy); border-radius: var(--radius); overflow: hidden; }
+  .views button { background: #fff; border: none; color: var(--aem-navy); padding: 4px 14px 1px; font-family: var(--font-head); font-size: 19px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+  .views button + button { border-left: 1px solid var(--aem-navy); }
+  .views button:hover { background: var(--accent-soft); }
+  .views button.on { background: var(--aem-navy); color: #fff; }
   body[data-view="explore"] #chat, body[data-view="explore"] #resizer { display: none; }
   #panel-body > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
   #crumbs { padding-left: max(16px, calc((100% - 1100px) / 2)); }
@@ -169,33 +184,40 @@
   .msg.assistant .bubble ul { padding-left: 20px; }
   .msg.assistant .bubble li { margin: 2px 0; }
 
-  @media (max-width: 900px) {
-    header h1 { font-size: 15px; } header .ver { display: none; }
-  }
+  @media (max-width: 1250px) { header .ver { display: none; } }
+  @media (max-width: 1100px) { header h1 { display: none; } }
+  @media (max-width: 760px) { header .brand-sep, header .aem-logo { display: none; } .views button { padding: 4px 8px 1px; } }
 </style>
 </head>
 <body>
 <header>
-  <img src="res/CEDS-Ontology-Logo.png" alt="CEDS Ontology logo">
-  <h1>CEDS Ontology Explorer</h1>
+  <a class="brand" href="https://www.aemcorp.com" target="_blank" rel="noopener" title="AEM">
+    <img class="aem-logo" alt="AEM" src="https://www.aemcorp.com/hubfs/AEM_Corp_February2018_Theme%20/Images/98ebac2e-d85d-11e6-bb14-0242ac110005.AEM-Logo-Color-regular_image.png"
+         onerror="this.outerHTML='<span style=&quot;font:700 26px Nunito Sans,sans-serif;color:#0b3855&quot;>aem</span>'">
+  </a>
+  <span class="brand-sep"></span>
+  <a class="brand" href="#/" title="Home">
+    <img class="ceds-logo" src="res/CEDS-Ontology-Logo.png" alt="CEDS Ontology logo">
+    <h1>CEDS Ontology <b>Explorer</b></h1>
+  </a>
   <span class="ver" id="ver"></span>
   <div class="views" role="tablist" aria-label="View">
-    <button data-view="explore" title="Browse the ontology full width (Alt+1)">🧭 Explore</button>
-    <button data-view="split" title="Explore on top, chat underneath (Alt+2)">⬓ Split</button>
-    <button data-view="chat" title="Chat full width (Alt+3)">💬 Chat</button>
+    <button data-view="explore" title="Browse the ontology full width (Alt+1)">Explore</button>
+    <button data-view="split" title="Explore on top, chat underneath (Alt+2)">Split</button>
+    <button data-view="chat" title="Chat full width (Alt+3)">Chat</button>
   </div>
   <div id="search-wrap">
     <input id="search" type="search" placeholder="Search classes, properties, option sets, values…  ( / )" autocomplete="off" aria-label="Search the ontology">
     <div id="search-results" role="listbox"></div>
   </div>
-  <button class="hdr-btn" id="settings-btn" title="Optional: connect Claude for AI answers">⚙ AI settings</button>
+  <button class="hdr-btn" id="settings-btn" title="Optional: connect Claude for AI answers">AI settings</button>
 </header>
 
 <main id="app">
   <section id="chat" aria-label="Ask questions">
     <div id="chat-log">
       <div id="welcome">
-        <h2>Ask about the CEDS Ontology</h2>
+        <h2>Ask about the <b>CEDS Ontology</b></h2>
         <div>Ask a question in plain language. Answers link every term they mention. Click a link to open it in the side panel. Use <b>Explore</b> / <b>Split</b> / <b>Chat</b> at the top to switch views.</div>
         <div class="suggestions" id="suggestions"></div>
       </div>
@@ -576,10 +598,8 @@ function classTree() {
 
 let homeTab = 'classes';
 function renderHome() {
-  const count = k => ALL.filter(t => t.kind === k).length;
-  const stat = (k, label) => `<div class="stat k-${k}"><b>${count(k).toLocaleString()}</b><span>${label}</span></div>`;
   let body = '';
-  if (homeTab === 'classes') body = `<div class="small muted" style="margin:8px 0">Classes and their subclasses. Click a name to open it.</div><div class="tree">${classTree()}</div>`;
+  if (homeTab === 'classes') body = `<div class="small muted" style="margin-top:8px;margin-bottom:8px">Classes and their subclasses. Click a name to open it.</div><div class="tree">${classTree()}</div>`;
   else if (homeTab === 'optionsets') {
     const sets = ALL.filter(t => t.kind === 'optionset').sort((a, b) => a.name.localeCompare(b.name));
     body = `<input class="filter" placeholder="Filter ${sets.length} option sets…" data-filter style="margin-top:10px">
@@ -588,8 +608,8 @@ function renderHome() {
     body = `<div style="margin-top:12px">${['class', 'optionset', 'property', 'value'].map(k => `<details class="explain" open><summary>${badge(k)} ${esc(KIND[k])}</summary><div style="margin-top:6px">${KIND_HELP[k]}</div></details>`).join('')}
       <div class="explain" style="margin-top:10px">IDs: <code>C…</code> are classes and option sets, <code>P…</code> are properties, <code>NI…</code> are option values. Each term's IRI is <code>${CEDS}&lt;ID&gt;</code>.</div></div>`;
   }
-  return `<div class="term-head"><h2>CEDS Ontology ${esc(ontologyVersion)}</h2><div class="term-meta">Common Education Data Standards. Search above, browse below, or ask a question on the left.</div></div>
-    <div class="stats">${stat('class', 'Classes')}${stat('optionset', 'Option sets')}${stat('property', 'Properties')}${stat('value', 'Option values')}</div>
+  return `<div class="term-head"><h2>CEDS Ontology ${esc(ontologyVersion)}</h2></div>
+    <div class="intro">The Common Education Data Standards give education data a shared meaning. Every term here is shown in context: what it means, where it sits in the hierarchy, what describes it, and which values it allows. Start from a class below, search for a term, or ask a question.</div>
     <div class="tabs"><button data-tab="classes" class="${homeTab === 'classes' ? 'on' : ''}">Class hierarchy</button><button data-tab="optionsets" class="${homeTab === 'optionsets' ? 'on' : ''}">Option sets</button><button data-tab="guide" class="${homeTab === 'guide' ? 'on' : ''}">How to read this</button></div>
     ${body}`;
 }
